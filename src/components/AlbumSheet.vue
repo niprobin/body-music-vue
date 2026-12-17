@@ -34,13 +34,13 @@
             </div>
           </div>
           <div class="album-sheet__actions">
-            <a
-              v-if="link"
-              :href="link"
-              target="_blank"
-              rel="noopener"
+            <button
+              type="button"
               class="album-sheet__btn album-sheet__btn--primary"
-            >{{ linkLabel }}</a>
+              :disabled="listening"
+              @click="listen"
+            >{{ listening ? 'Chargement…' : 'Écouter' }}</button>
+            <p v-if="listenError" class="album-sheet__error" role="alert">{{ listenError }}</p>
             <button
               ref="closeBtn"
               type="button"
@@ -57,7 +57,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import LucideIcon from './LucideIcon.vue'
-import { coverUrl, useFallbackCover, externalLink, formatSheetDate, albumNames } from '../lib/albums.js'
+import { coverUrl, useFallbackCover, fetchListenLink, formatSheetDate, albumNames } from '../lib/albums.js'
 import { parseHex, readCoverColor, sheetPalette } from '../lib/coverColor.js'
 
 const props = defineProps({
@@ -78,12 +78,28 @@ const open = computed(() => !!props.album)
 const shown = ref(null)
 const names = computed(() => albumNames(shown.value))
 const rating = computed(() => Number(shown.value?.rating) || 0)
-const link = computed(() => externalLink(shown.value))
-const linkLabel = computed(() => {
-  if (link.value.includes('discogs.com')) return 'Voir sur Discogs'
-  if (link.value.includes('deezer.com')) return 'Écouter sur Deezer'
-  return 'Écouter sur Spotify'
-})
+const listening = ref(false)
+const listenError = ref('')
+
+// The tab is opened on the click itself, before the webhook answers:
+// opened later, browsers (Safari above all) block it as a popup.
+async function listen() {
+  const tab = window.open('', '_blank')
+  if (tab) tab.opener = null
+  listening.value = true
+  listenError.value = ''
+  try {
+    const url = await fetchListenLink(shown.value)
+    if (tab) tab.location.href = url
+    else window.location.href = url
+  } catch (error) {
+    console.error(error)
+    tab?.close()
+    listenError.value = 'Lien indisponible, réessaie plus tard.'
+  } finally {
+    listening.value = false
+  }
+}
 
 // Background = the cover's dominant colour, text = black or white.
 // Normally precomputed in Supabase (`cover_color`, filled by n8n through
@@ -96,6 +112,7 @@ const palette = ref(null)
 const fadeTint = ref(false)
 
 watch(shown, async (album) => {
+  listenError.value = ''
   palette.value = null
   fadeTint.value = false
   if (!album) return
@@ -317,6 +334,17 @@ function onKeydown(event) {
   background: #f3efe8;
   color: #111;
   font-weight: 600;
+}
+
+.album-sheet__btn:disabled {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.album-sheet__error {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
 }
 
 .album-sheet__btn:focus-visible {

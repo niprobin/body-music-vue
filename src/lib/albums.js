@@ -8,28 +8,30 @@
 export const LIKED_ALBUMS_URL = 'https://n8n.niprobin.com/webhook/liked-albums'
 export const FALLBACK_COVER = '/cover-placeholder.png'
 
-const DISCOGS_HOME = 'https://www.discogs.com'
-
 // Empty sheet cells come through as the string "null".
 function cleanUrl(value) {
   const url = String(value || '').trim()
   return url === 'null' ? '' : url
 }
 
-// Prefer a Discogs release/master page, fall back to Spotify. A bare
-// Discogs homepage URL is a placeholder in the sheet, not a real link.
-export function externalLink(album) {
-  if (!album) return ''
-  const discogs = cleanUrl(album.discogs_url)
-  const spotify = cleanUrl(album.spotify_url)
+export const SHARE_ALBUM_URL = 'https://n8n.niprobin.com/webhook/share-album'
 
-  if (discogs && (discogs.includes('/release') || discogs.includes('/master'))) {
-    return discogs
-  }
-  if ((!discogs || discogs === DISCOGS_HOME) && spotify) {
-    return spotify
-  }
-  return ''
+// Sends the whole album to n8n, which answers with a link to listen to it:
+// JSON { link } / { url } (or an array of one), or the bare URL as text.
+export async function fetchListenLink(album) {
+  const res = await fetch(SHARE_ALBUM_URL, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(album)
+  })
+  if (!res.ok) throw new Error(`share-album: HTTP ${res.status}`)
+  const text = (await res.text()).trim()
+  let data = text
+  try { data = JSON.parse(text) } catch {}
+  if (Array.isArray(data)) data = data[0]
+  const link = typeof data === 'string' ? data : data?.link || data?.url
+  if (!/^https?:\/\//.test(link || '')) throw new Error('share-album: no link in response')
+  return link
 }
 
 // Parses "DD-MM-YYYY" into a local Date, or null if it isn't one.

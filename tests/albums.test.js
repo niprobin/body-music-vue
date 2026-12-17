@@ -1,31 +1,26 @@
-import { describe, it, expect } from 'vitest'
-import { externalLink, formatSheetDate, recentTopAlbums, albumNames, coverUrl, FALLBACK_COVER, isCoupDeCoeur, groupByMonth } from '../src/lib/albums.js'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { fetchListenLink, formatSheetDate, recentTopAlbums, albumNames, coverUrl, FALLBACK_COVER, isCoupDeCoeur, groupByMonth } from '../src/lib/albums.js'
 
-describe('externalLink', () => {
-  it('prefers a Discogs release or master page', () => {
-    expect(externalLink({
-      discogs_url: 'https://www.discogs.com/release/123',
-      spotify_url: 'https://open.spotify.com/album/x'
-    })).toBe('https://www.discogs.com/release/123')
-    expect(externalLink({ discogs_url: ' https://www.discogs.com/master/9 ' }))
-      .toBe('https://www.discogs.com/master/9')
+describe('fetchListenLink', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const reply = (body, ok = true) =>
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok, status: ok ? 200 : 500, text: async () => body })))
+
+  it('POSTs the album and reads the link from JSON, an array or plain text', async () => {
+    reply('{"link":"https://deezer.com/album/1"}')
+    expect(await fetchListenLink({ album_name: 'A' })).toBe('https://deezer.com/album/1')
+    expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ album_name: 'A' })
+    reply('[{"url":"https://x.com/a"}]')
+    expect(await fetchListenLink({})).toBe('https://x.com/a')
+    reply(' https://x.com/b ')
+    expect(await fetchListenLink({})).toBe('https://x.com/b')
   })
 
-  it('falls back to Spotify when Discogs is the bare homepage or missing', () => {
-    const spotify = 'https://open.spotify.com/album/x'
-    expect(externalLink({ discogs_url: 'https://www.discogs.com', spotify_url: spotify })).toBe(spotify)
-    expect(externalLink({ spotify_url: spotify })).toBe(spotify)
-  })
-
-  it('returns an empty string when there is nothing usable', () => {
-    expect(externalLink({ discogs_url: 'https://www.discogs.com' })).toBe('')
-    expect(externalLink({ discogs_url: 'https://www.discogs.com/artist/1', spotify_url: 'x' })).toBe('')
-    expect(externalLink(null)).toBe('')
-  })
-
-  it('treats a "null" Discogs cell as empty', () => {
-    const deezer = 'https://www.deezer.com/album/1'
-    expect(externalLink({ discogs_url: 'null', spotify_url: deezer })).toBe(deezer)
+  it('rejects on HTTP errors and responses without a URL', async () => {
+    reply('', false)
+    await expect(fetchListenLink({})).rejects.toThrow()
+    reply('{"link":"javascript:alert(1)"}')
+    await expect(fetchListenLink({})).rejects.toThrow()
   })
 })
 
