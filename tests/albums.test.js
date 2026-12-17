@@ -19,6 +19,11 @@ describe('fetchListenLinks', () => {
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ album_name: 'A' })
   })
 
+  it('reads the list whatever its key is', async () => {
+    reply([{ '': [{ url: 'https://www.deezer.com/album/1', service: 'Deezer' }] }])
+    expect(await fetchListenLinks({})).toEqual([{ service: 'Deezer', url: 'https://www.deezer.com/album/1' }])
+  })
+
   it('rejects on HTTP errors and empty answers', async () => {
     reply(null, false)
     await expect(fetchListenLinks({})).rejects.toThrow()

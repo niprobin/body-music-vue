@@ -17,7 +17,8 @@ function cleanUrl(value) {
 export const SHARE_ALBUM_URL = 'https://n8n.niprobin.com/webhook/share-album'
 
 // Sends the whole album to n8n, which answers with the album's page on
-// each streaming service: [{ data: [{ service, url }] }].
+// each streaming service it's on: [{ <any key>: [{ service, url }] }]
+// (the key has been "data" and ""), so the first array found is used.
 export async function fetchListenLinks(album) {
   const res = await fetch(SHARE_ALBUM_URL, {
     method: 'POST',
@@ -26,8 +27,8 @@ export async function fetchListenLinks(album) {
   })
   if (!res.ok) throw new Error(`share-album: HTTP ${res.status}`)
   const body = await res.json()
-  const items = (Array.isArray(body) ? body[0] : body)?.data
-  const links = (Array.isArray(items) ? items : [])
+  const wrapper = Array.isArray(body) ? body[0] : body
+  const links = (Object.values(wrapper || {}).find(Array.isArray) || [])
     .filter((item) => /^https?:\/\//.test(item?.url || ''))
     .map((item) => ({ service: String(item.service || '').trim() || 'Lien', url: item.url }))
   if (!links.length) throw new Error('share-album: no links in response')
