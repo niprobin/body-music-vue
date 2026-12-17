@@ -16,22 +16,32 @@ function cleanUrl(value) {
 
 export const SHARE_ALBUM_URL = 'https://n8n.niprobin.com/webhook/share-album'
 
-// Sends the whole album to n8n, which answers with a link to listen to it:
-// JSON { link } / { url } (or an array of one), or the bare URL as text.
-export async function fetchListenLink(album) {
+// Sends the whole album to n8n, which answers with the album's page on
+// each streaming service: [{ data: [{ service, url }] }].
+export async function fetchListenLinks(album) {
   const res = await fetch(SHARE_ALBUM_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(album)
   })
   if (!res.ok) throw new Error(`share-album: HTTP ${res.status}`)
-  const text = (await res.text()).trim()
-  let data = text
-  try { data = JSON.parse(text) } catch {}
-  if (Array.isArray(data)) data = data[0]
-  const link = typeof data === 'string' ? data : data?.link || data?.url
-  if (!/^https?:\/\//.test(link || '')) throw new Error('share-album: no link in response')
-  return link
+  const body = await res.json()
+  const items = (Array.isArray(body) ? body[0] : body)?.data
+  const links = (Array.isArray(items) ? items : [])
+    .filter((item) => /^https?:\/\//.test(item?.url || ''))
+    .map((item) => ({ service: String(item.service || '').trim() || 'Lien', url: item.url }))
+  if (!links.length) throw new Error('share-album: no links in response')
+  return links
+}
+
+// Service logos in public/icons/streaming (Simple Icons, CC0); '' if none.
+const SERVICE_ICONS = {
+  youtube: 'youtube', youtubemusic: 'youtube', spotify: 'spotify',
+  deezer: 'deezer', applemusic: 'applemusic', tidal: 'tidal'
+}
+export function serviceIcon(service) {
+  const key = SERVICE_ICONS[String(service).toLowerCase().replace(/[^a-z]/g, '')]
+  return key ? `/icons/streaming/${key}.svg` : ''
 }
 
 // Parses "DD-MM-YYYY" into a local Date, or null if it isn't one.

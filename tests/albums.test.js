@@ -1,26 +1,37 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { fetchListenLink, formatSheetDate, recentTopAlbums, albumNames, coverUrl, FALLBACK_COVER, isCoupDeCoeur, groupByMonth } from '../src/lib/albums.js'
+import { fetchListenLinks, serviceIcon, formatSheetDate, recentTopAlbums, albumNames, coverUrl, FALLBACK_COVER, isCoupDeCoeur, groupByMonth } from '../src/lib/albums.js'
 
-describe('fetchListenLink', () => {
+describe('fetchListenLinks', () => {
   afterEach(() => vi.unstubAllGlobals())
   const reply = (body, ok = true) =>
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok, status: ok ? 200 : 500, text: async () => body })))
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok, status: ok ? 200 : 500, json: async () => body })))
 
-  it('POSTs the album and reads the link from JSON, an array or plain text', async () => {
-    reply('{"link":"https://deezer.com/album/1"}')
-    expect(await fetchListenLink({ album_name: 'A' })).toBe('https://deezer.com/album/1')
+  it('POSTs the album and returns the service links', async () => {
+    reply([{ data: [
+      { url: 'https://open.spotify.com/album/1', service: 'Spotify' },
+      { url: 'javascript:alert(1)', service: 'Evil' },
+      { url: 'https://tidal.com/album/2' }
+    ] }])
+    expect(await fetchListenLinks({ album_name: 'A' })).toEqual([
+      { service: 'Spotify', url: 'https://open.spotify.com/album/1' },
+      { service: 'Lien', url: 'https://tidal.com/album/2' }
+    ])
     expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ album_name: 'A' })
-    reply('[{"url":"https://x.com/a"}]')
-    expect(await fetchListenLink({})).toBe('https://x.com/a')
-    reply(' https://x.com/b ')
-    expect(await fetchListenLink({})).toBe('https://x.com/b')
   })
 
-  it('rejects on HTTP errors and responses without a URL', async () => {
-    reply('', false)
-    await expect(fetchListenLink({})).rejects.toThrow()
-    reply('{"link":"javascript:alert(1)"}')
-    await expect(fetchListenLink({})).rejects.toThrow()
+  it('rejects on HTTP errors and empty answers', async () => {
+    reply(null, false)
+    await expect(fetchListenLinks({})).rejects.toThrow()
+    reply([{ data: [] }])
+    await expect(fetchListenLinks({})).rejects.toThrow()
+  })
+})
+
+describe('serviceIcon', () => {
+  it('maps service names to their logo, or nothing', () => {
+    expect(serviceIcon('Apple Music')).toBe('/icons/streaming/applemusic.svg')
+    expect(serviceIcon('Youtube')).toBe('/icons/streaming/youtube.svg')
+    expect(serviceIcon('Bandcamp')).toBe('')
   })
 })
 

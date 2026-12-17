@@ -5,6 +5,7 @@
       <div
         ref="sheetEl"
         class="album-sheet"
+        :inert="linksOpen || undefined"
         :class="{ 'album-sheet--tinted': palette, 'album-sheet--fade-tint': fadeTint }"
         :style="palette"
         role="dialog"
@@ -35,6 +36,7 @@
           </div>
           <div class="album-sheet__actions">
             <button
+              ref="listenBtn"
               type="button"
               class="album-sheet__btn album-sheet__btn--primary"
               :disabled="listening"
@@ -50,6 +52,37 @@
           </div>
         </template>
       </div>
+      <!-- Second drawer, over the first: the album on each streaming service -->
+      <div
+        ref="linksEl"
+        class="album-sheet album-sheet--links"
+        :class="{ 'is-shown': linksOpen, 'album-sheet--tinted': palette }"
+        :style="palette"
+        :inert="!linksOpen || undefined"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="album-links-title"
+        tabindex="-1"
+        @keydown="onKeydown"
+      >
+        <div class="album-sheet__handle" aria-hidden="true" />
+        <h2 id="album-links-title" class="album-sheet__title">Écouter {{ names.title || 'l’album' }}</h2>
+        <ul class="album-links">
+          <li v-for="item in links" :key="item.url">
+            <a :href="item.url" target="_blank" rel="noopener" class="album-sheet__btn album-links__item">
+              <span
+                v-if="serviceIcon(item.service)"
+                class="album-links__icon"
+                :style="{ '--icon': `url(${serviceIcon(item.service)})` }"
+                aria-hidden="true"
+              />
+              <LucideIcon v-else icon="music" :size="20" />
+              {{ item.service }}
+            </a>
+          </li>
+        </ul>
+        <button ref="backBtn" type="button" class="album-sheet__btn" @click="closeLinks">Retour</button>
+      </div>
     </div>
   </Teleport>
 </template>
@@ -57,7 +90,7 @@
 <script setup>
 import { ref, computed, watch, nextTick, onBeforeUnmount } from 'vue'
 import LucideIcon from './LucideIcon.vue'
-import { coverUrl, useFallbackCover, fetchListenLink, formatSheetDate, albumNames } from '../lib/albums.js'
+import { coverUrl, useFallbackCover, fetchListenLinks, serviceIcon, formatSheetDate, albumNames } from '../lib/albums.js'
 import { parseHex, readCoverColor, sheetPalette } from '../lib/coverColor.js'
 
 const props = defineProps({
@@ -80,25 +113,38 @@ const names = computed(() => albumNames(shown.value))
 const rating = computed(() => Number(shown.value?.rating) || 0)
 const listening = ref(false)
 const listenError = ref('')
+const listenBtn = ref(null)
+const backBtn = ref(null)
+const links = ref([])
+const linksOpen = ref(false)
 
-// The tab is opened on the click itself, before the webhook answers:
-// opened later, browsers (Safari above all) block it as a popup.
+// Asks n8n for the album's streaming links once per album, then shows them.
 async function listen() {
-  const tab = window.open('', '_blank')
-  if (tab) tab.opener = null
-  listening.value = true
   listenError.value = ''
-  try {
-    const url = await fetchListenLink(shown.value)
-    if (tab) tab.location.href = url
-    else window.location.href = url
-  } catch (error) {
-    console.error(error)
-    tab?.close()
-    listenError.value = 'Lien indisponible, réessaie plus tard.'
-  } finally {
-    listening.value = false
+  if (!links.value.length) {
+    const album = shown.value
+    listening.value = true
+    try {
+      const result = await fetchListenLinks(album)
+      if (shown.value !== album) return
+      links.value = result
+    } catch (error) {
+      console.error(error)
+      listenError.value = 'Liens indisponibles, réessaie plus tard.'
+      return
+    } finally {
+      listening.value = false
+    }
   }
+  linksOpen.value = true
+  await nextTick()
+  backBtn.value?.focus({ preventScroll: true })
+}
+
+async function closeLinks() {
+  linksOpen.value = false
+  await nextTick()
+  listenBtn.value?.focus({ preventScroll: true })
 }
 
 // Background = the cover's dominant colour, text = black or white.
@@ -113,6 +159,8 @@ const fadeTint = ref(false)
 
 watch(shown, async (album) => {
   listenError.value = ''
+  links.value = []
+  linksOpen.value = false
   palette.value = null
   fadeTint.value = false
   if (!album) return
@@ -153,6 +201,7 @@ watch(() => props.album, async (album, previous) => {
     await nextTick()
     ;(closeBtn.value || sheetEl.value)?.focus({ preventScroll: true })
   } else if (previous) {
+    linksOpen.value = false
     lockScroll(false)
     props.returnFocus?.focus?.({ preventScroll: true })
   }
@@ -170,11 +219,12 @@ function close() {
 function onKeydown(event) {
   if (event.key === 'Escape') {
     event.preventDefault()
-    close()
+    if (linksOpen.value) closeLinks()
+    else close()
     return
   }
   if (event.key !== 'Tab') return
-  const focusables = [...sheetEl.value.querySelectorAll('a[href], button')]
+  const focusables = [...event.currentTarget.querySelectorAll('a[href], button')]
   if (!focusables.length) return
   const first = focusables[0]
   const last = focusables[focusables.length - 1]
@@ -352,6 +402,44 @@ function onKeydown(event) {
   outline-offset: 2px;
 }
 
+/* Streaming links drawer: hidden below the album drawer until opened */
+.album-sheet-root .album-sheet--links {
+  transform: translateY(110%);
+}
+
+.album-sheet-root .album-sheet--links.is-shown {
+  transform: translateY(0);
+}
+
+.album-links {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 20px 0 10px;
+  padding: 0;
+  list-style: none;
+}
+
+.album-sheet--links > .album-sheet__btn {
+  width: 100%;
+}
+
+.album-links__item {
+  justify-content: flex-start;
+  gap: 12px;
+  padding: 0 20px;
+}
+
+/* Logo drawn in the text colour, so it follows the tint */
+.album-links__icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: var(--icon) center / contain no-repeat;
+  -webkit-mask: var(--icon) center / contain no-repeat;
+}
+
 /* Tinted with the cover colour: every colour follows --sheet-fg */
 .album-sheet--fade-tint {
   transition: transform 0.35s cubic-bezier(0.32, 0.72, 0, 1), background-color 0.3s ease;
@@ -415,6 +503,14 @@ function onKeydown(event) {
   }
 
   .is-open .album-sheet {
+    transform: translateX(0);
+  }
+
+  .album-sheet-root .album-sheet--links {
+    transform: translateX(110%);
+  }
+
+  .album-sheet-root .album-sheet--links.is-shown {
     transform: translateX(0);
   }
 
