@@ -36,7 +36,7 @@ Body Music Radio is a Vue 3 web application for streaming an online radio statio
 - **History**: `/api/history`, a Vercel function proxying an n8n webhook (env var `N8N_HISTORY_WEBHOOK_URL`)
 - **Featured album**: `https://n8n.niprobin.com/webhook/featured-album`
 - **Albums**: `https://n8n.niprobin.com/webhook/liked-albums` (all fields are strings, dates are `DD-MM-YYYY`)
-- **Analytics**: page views POSTed to `https://n8n.niprobin.com/webhook/analytics`
+- **Analytics**: Umami (`cloud.umami.is` script in `index.html`, tracks SPA route changes itself)
 
 ## Project Structure
 
@@ -53,7 +53,7 @@ src/
 │   ├── schedule.js      # Current show in Paris time
 │   ├── playerLabel.js   # Header player text
 │   └── poller.js        # Interval polling helper
-├── composables/         # useNowPlaying, useHistory, useAnalytics, useIcons
+├── composables/         # useNowPlaying, useHistory, useIcons
 ├── components/          # HeaderPlayer, MobileTabBar, SiteFooter, LucideIcon, AlbumTile, AlbumSheet
 └── pages/               # Home, Schedule, LastSongs, Albums
 tests/                   # Vitest: lib modules + API handlers
@@ -169,7 +169,7 @@ The entries below are historical and describe the code as it was at the time.
 
 ### Technical Benefits
 - **Efficient resource usage**: Single API call every 10 seconds regardless of active components
-- **Follows project patterns**: Uses composable pattern consistent with existing useAnalytics.js
+- **Follows project patterns**: Uses composable pattern consistent with the other composables
 - **Enhanced media controls**: Rich MediaSession integration with current track info and album art
 - **Graceful degradation**: Radio player works normally even if now-playing API fails
 
