@@ -3,6 +3,7 @@
     <div class="footer-content">
       <!-- Instagram Link -->
       <a href="https://www.instagram.com/bodymusic_radio/"
+         data-umami-event="instagram"
          target="_blank"
          rel="noopener noreferrer"
          class="instagram-link"

@@ -5,6 +5,8 @@
     :aria-label="label"
     aria-haspopup="dialog"
     @click="emit('open', $event.currentTarget)"
+    data-umami-event="album-open"
+    :data-umami-event-album="label"
   >
     <img
       :src="coverUrl(album)"

@@ -33,6 +33,7 @@
             class="albums-filter__btn"
             :aria-pressed="favouritesOnly"
             @click="favouritesOnly = true"
+            data-umami-event="filter-favourites"
           >
             <LucideIcon icon="star" :size="14" class="albums-filter__star" />
             Coups de cœur

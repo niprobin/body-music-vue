@@ -41,6 +41,8 @@
               class="album-sheet__btn album-sheet__btn--primary"
               :disabled="listening"
               @click="listen"
+              data-umami-event="album-listen"
+              :data-umami-event-album="names.title"
             >{{ listening ? 'Chargement…' : 'Écouter' }}</button>
             <p v-if="listenError" class="album-sheet__error" role="alert">{{ listenError }}</p>
             <button
@@ -69,7 +71,8 @@
         <h2 id="album-links-title" class="album-sheet__title">Écouter {{ names.title || 'l’album' }}</h2>
         <ul class="album-links">
           <li v-for="item in links" :key="item.url">
-            <a :href="item.url" target="_blank" rel="noopener" class="album-sheet__btn album-links__item">
+            <a :href="item.url" target="_blank" rel="noopener" class="album-sheet__btn album-links__item"
+               data-umami-event="streaming-link" :data-umami-event-service="item.service" :data-umami-event-album="names.title">
               <span
                 v-if="serviceIcon(item.service)"
                 class="album-links__icon"

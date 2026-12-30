@@ -22,6 +22,7 @@
           <button
             class="player-btn"
             @click="togglePlay"
+            :data-umami-event="isPlaying ? 'radio-pause' : 'radio-play'"
             :disabled="isLoading"
             :aria-label="isPlaying ? 'Mettre la radio en pause' : 'Lancer la radio'"
           >
