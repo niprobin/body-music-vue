@@ -1,5 +1,7 @@
 {
   "rewrites": [
+    { "source": "/bm/b.js", "destination": "https://cloud.umami.is/script.js" },
+    { "source": "/bm/api/send", "destination": "https://cloud.umami.is/api/send" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ]
 }

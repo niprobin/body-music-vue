@@ -36,7 +36,7 @@ Body Music Radio is a Vue 3 web application for streaming an online radio statio
 - **History**: `/api/history`, a Vercel function proxying an n8n webhook (env var `N8N_HISTORY_WEBHOOK_URL`)
 - **Featured album**: `https://n8n.niprobin.com/webhook/featured-album`
 - **Albums**: `https://n8n.niprobin.com/webhook/liked-albums` (all fields are strings, dates are `DD-MM-YYYY`)
-- **Analytics**: Umami (`cloud.umami.is` script in `index.html`, tracks SPA route changes itself)
+- **Analytics**: Umami, proxied through Vercel rewrites (`/bm/b.js`, `/bm/api/send` in `vercel.json`) so blockers miss it; tracks SPA route changes itself
 
 ## Project Structure
 
